@@ -2,6 +2,8 @@
 #include "Vector.h"
 #include "MyException.h"
 #include <iomanip>
+#include <fstream>
+#include <sstream>
 using namespace std;
 // prototype
 class Ingredient;
@@ -90,7 +92,7 @@ public:
 			ingredients.push_back(ingredient);
 		}
 		else {
-			throw(MyException(name + " is already exists in storage", __LINE__));
+			ingredients[index].set_total_kq(ingredients[index].get_total_kq() + kq);
 		}
 	}
 
@@ -144,6 +146,48 @@ public:
 			if (ingredients[i].getname() == name) { return ingredients[i].get_total_kq(); }
 		}
 		return 0;
+	}
+
+	void save_ingredients_in_storage(MyVector<Ingredient>& ingredients, string path = "storage.txt") {
+		ofstream fs(path, ios::out);
+		if (fs.is_open())
+			for (size_t i = 0; i < ingredients.GetSize(); i++)
+			{
+				fs << ingredients[i].getname() << '#' << ingredients[i].get_total_kq() << '#' << ingredients[i].getprice() << '\n';
+			}
+		else {
+			throw(MyException("file couldn't open", __LINE__));
+		}
+		fs.close();
+	}
+
+	void load_ingredints_from_storage(MyVector<Ingredient>& ingredients, string path = "storage.txt") {
+		ifstream fs(path);
+		if (fs.is_open()) {
+			string row;
+			while (getline(fs, row)) {
+				string name, _kq, _price;
+
+				stringstream ss(row);
+				getline(ss, name, '#');
+				getline(ss, _kq, '#');
+				getline(ss, _price);
+
+				double kq = stod(_kq);
+				double price = stod(_price);
+
+				Ingredient ingredient(name, kq, price);
+				ingredients.push_back(ingredient);
+			}
+		}
+		else {
+			throw(MyException("File couldn't open", __LINE__));
+		}
+		fs.close();
+	}
+
+	MyVector<Ingredient>& get_ingredients() {
+		return this->ingredients;
 	}
 
 	void Show() {
@@ -396,6 +440,13 @@ class User {
 	string username;
 	string password;
 	double balance;
+
+	void setusername(string username) {
+		if (username.length() < 6) {
+			throw(MyException("Invalid username", __LINE__));
+		}
+		this->username = username;
+	}
 public:
 	User() {
 		username = "";
@@ -406,12 +457,6 @@ public:
 		setusername(username);
 		setpassword(password);
 		this->balance = 0;
-	}
-	void setusername(string username) {
-		if (username.length() < 6) {
-			throw(MyException("Invalid username", __LINE__));
-		}
-		this->username = username;
 	}
 	void setpassword(string password) {
 		if (password.length() < 6) {
@@ -594,31 +639,78 @@ public:
 };
 
 
+class Restorant {
+	MyVector<User*> users;
+public:
+	Restorant() { cout << "Restorant created" << endl; }
+	void addUser(string username, string password) {
+		int index = getIndexByName(username);
+		if (index != -1)
+			throw(MyException("Username was already used",__LINE__));
+		User* user = new User(username,password);
+		users.push_back(user);
+		cout << "username added" << endl;
+	}
+
+	void removeUser(string username) {
+		int index = getIndexByName(username);
+		if (index == -1)
+			throw(MyException("Username not exists", __LINE__));
+		users.pop_index(index);
+		cout << "username deleted" << endl;
+	}
+
+	void AddBalance(string username, double change) {
+		int index = getIndexByName(username);
+		if (index == -1)
+			throw(MyException("Username not exists", __LINE__));
+		users[index]->addBalance(change);
+	}
+
+	int getIndexByName(string name) {
+		for (size_t i = 0; i < users.GetSize(); i++)
+		{
+			if (users[i]->getusername() == name) { return i; }
+		}
+		return -1;
+	}
+};
+
 
 void main() {
 	try
 	{
-		Storage storage;
-		storage.addIngredientToStorage("tomato", 10, 2);
-		storage.addIngredientToStorage("potato", 20, 1);
+		//Storage storage;
+		//storage.addIngredientToStorage("tomato", 10, 2);
+		//storage.addIngredientToStorage("potato", 20, 1);
 
-		Menu menu(&storage);
-		menu.addFoodToMenu("pizza_small", 10);
-		menu.AddIngredientToFood("pizza_small", "tomato", 0.5);
+		//Menu menu(&storage);
+		//menu.addFoodToMenu("pizza_small", 10);
+		//menu.AddIngredientToFood("pizza_small", "tomato", 0.5);
 
-		menu.addFoodToMenu("fries_big", 5);
-		menu.AddIngredientToFood("fries_big", "potato", 1);
+		//menu.addFoodToMenu("fries_big", 5);
+		//menu.AddIngredientToFood("fries_big", "potato", 1);
 
-		menu.addFoodToMenu("burger_big", 8);
-		menu.AddIngredientToFood("burger_big", "tomato", 0.5);
-		menu.AddIngredientToFood("burger_big", "potato", 0.5);
+		//menu.addFoodToMenu("burger_big", 8);
+		//menu.AddIngredientToFood("burger_big", "tomato", 0.5);
+		//menu.AddIngredientToFood("burger_big", "potato", 0.5);
 
-		menu.ShowMenu();
-		User user("username1", "password1");
-		Cart cart(&menu);
-		cart.addCartItem("pizza_small", 2);
-		cart.addCartItem("fries_big", 1);
-		cart.show();
+		//menu.ShowMenu();
+		//User user("username1", "password1");
+		//Cart cart(&menu);
+		//cart.addCartItem("pizza_small", 2);
+		//cart.addCartItem("fries_big", 1);
+		//cart.show();
+		//Restorant restorant;
+		//restorant.addUser("shahlyev", "2fff1213");
+		//restorant.addUser("shahlyev7", "2fff1213");
+		//restorant.AddBalance("shahlyev", 100);
+		//Storage storage;
+		//storage.load_ingredints_from_storage(storage.get_ingredients());
+		//storage.addIngredientToStorage("tomato", 100, 2);
+		//storage.addIngredientToStorage("potato", 10, 1);
+		//storage.addIngredientToStorage("cherry", 5, 3.2);
+		//storage.save_ingredients_in_storage(storage.get_ingredients());
 	}
 	catch (MyException& ex) 
 	{
