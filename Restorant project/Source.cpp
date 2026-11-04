@@ -92,14 +92,6 @@ public:
 		ingredients[index].setprice(price);
 	}
 
-	void IncreaseAmountOfProduct(string name, double kq) {
-		int index = GetIndexByName(name);
-		if (index == -1) {
-			throw(MyException(name + " is not in storage", __LINE__));
-		}
-		ingredients[index].set_total_kq(ingredients[index].get_total_kq() + kq);
-	}
-
 	void DecreaseAmountOfProduct(string name, double kq) {
 		int index = GetIndexByName(name);
 		if (index == -1) {
@@ -135,7 +127,7 @@ public:
 		return 0;
 	}
 
-	void save_ingredients_in_storage(MyVector<Ingredient>& ingredients, string path = "storage.txt") {
+	void save_ingredients_in_storage(string path = "storage.txt") {
 		ofstream fs(path, ios::out);
 		if (fs.is_open())
 			for (size_t i = 0; i < ingredients.GetSize(); i++)
@@ -148,7 +140,7 @@ public:
 		fs.close();
 	}
 
-	void load_ingredints_from_storage(MyVector<Ingredient>& ingredients, string path = "storage.txt") {
+	void load_ingredints_from_storage(string path = "storage.txt") {
 		ifstream fs(path);
 		if (fs.is_open()) {
 			string row;
@@ -168,7 +160,7 @@ public:
 			}
 		}
 		else {
-			throw(MyException("File couldn't open", __LINE__));
+			return;
 		}
 		fs.close();
 	}
@@ -309,6 +301,10 @@ public:
 	}
 
 	void ShowFoodIngredients() {
+		if (food.GetSize() == 0) {
+			cout << "No ingredient added!" << endl;
+			return;
+		}
 		for (size_t i = 0; i < food.GetSize(); i++)
 		{
 			food[i].Show();
@@ -387,10 +383,10 @@ public:
 		foods.pop_index(index);
 	}
 
-	void ShowMenu() {
+	void ShowMenu(bool is_admin) {
 		int counter = 0;
 		for (size_t i = 0; i < foods.GetSize(); i++) {
-			if (foods[i].IsValid()) {
+			if (foods[i].IsValid() || is_admin) {
 				cout << "Food: "<< foods[i].getfood_name() << endl;
 				cout << "Price: "<< foods[i].getfood_price() << endl;
 
@@ -420,6 +416,46 @@ public:
 			}
 		}
 		return -1;
+	}
+
+	void SaveToFile(string path = "menu.txt") {
+		ofstream fs(path, ios::out);
+		if (fs.is_open()) {
+			for (size_t i = 0; i < foods.GetSize(); i++)
+			{
+				fs << foods[i].getfood_name() << '#' << foods[i].getfood_price();
+				for (size_t k = 0; k < foods[i].getIngredientCount(); k++)
+				{
+					FoodIngredient& food_ingredient = foods[i].getFoodIngredient(k);
+					fs <<'#'<< food_ingredient.getname() << '#' << food_ingredient.getquantity();
+				}
+				fs << '\n';
+			}
+		}
+		else {
+			throw(MyException("File couldn't open", __LINE__));
+		}
+	}
+
+	void loadFromFile(string path = "menu.txt") {
+		ifstream fs(path);
+		if (fs.is_open()) {
+			string row;
+			while (getline(fs, row)) {
+				string ingredient, quantity, food_name, food_price;
+				stringstream ss(row);
+				getline(ss, food_name, '#');
+				getline(ss, food_price, '#');
+				addFoodToMenu(food_name, stod(food_price));
+
+				while (getline(ss, ingredient, '#') && getline(ss, quantity, '#')) {
+					AddIngredientToFood(food_name, ingredient, stod(quantity));
+				}
+			}
+		}
+		else {
+			return;
+		}
 	}
 };
 
@@ -511,7 +547,6 @@ public:
 class Cart {
 	MyVector<CartItem> cart;
 	Menu* menu;
-	Restorant* restorant;
 public:
 	Cart(Menu* menu) {
 		this->menu = menu;
@@ -533,12 +568,6 @@ public:
 		if (!cartitem_in_cart) {
 			CartItem cartitem(food_name, quantity);
 			cart.push_back(cartitem);}
-	}
-	void changeQuantityOfCartItem(int index, int quantity) {
-		if (cart.GetSize() <= index || index < 0) {
-			throw(MyException("Invalid index", __LINE__));
-		}
-		cart[index].setquantity(quantity);
 	}
 
 	void removeCartItem(string name) {
@@ -671,24 +700,22 @@ public:
 	}
 
 	void addIngredientToStorage(string name, double kq, double price) {
+		if (kq * price > budget) throw MyException("Budget is not enough", __LINE__);
 		int index = storage->GetIndexByName(name);
 		if (index == -1) {
-			Ingredient ingredient;
-			ingredient.setname(name);
-			ingredient.set_total_kq(kq);
-			ingredient.setprice(price);
+			Ingredient ingredient(name, kq, price);
 			storage->get_ingredients().push_back(ingredient);
 		}
 		else {
-			storage->get_ingredients()[index].set_total_kq(storage->get_ingredients()[index].get_total_kq() + kq);
+			storage->get_ingredients()[index].add_quantity(kq);
 		}
 		DeductFromBudget(kq * price);
 	}
 
 	void DeductFromBudget(double money) {
 		if (money >= 0) {
-			if (budget > money) {
-				this->setbudget(this->getbudget() - money); return;
+			if (budget >= money) {
+				this->setbudget(this->getbudget() - money);
 				return;
 			}
 			throw(MyException("Budget is not enough", __LINE__));
@@ -740,6 +767,60 @@ public:
 		}
 	}
 
+	void saveUsers(string path = "users.txt") {
+		ofstream fs(path);
+		if (!fs.is_open()) 
+			throw MyException("File couldn't open", __LINE__);
+		for (size_t i = 0; i < users.GetSize(); i++)
+			fs << users[i]->getusername() << '#' << users[i]->getpassword() << '#' << users[i]->getbalance() << '\n';
+	}
+
+	void loadUsers(string path = "users.txt") {
+		ifstream fs(path);
+		if (!fs.is_open())
+			return;
+		string row;
+		while (getline(fs, row)) {
+			if (row.empty()) continue;
+			string username, password, balance;
+			stringstream ss(row);
+			getline(ss, username, '#');
+			getline(ss, password, '#');
+			getline(ss, balance);
+			User* user = new User(username, password);
+			user->setbalance(stod(balance));
+			users.push_back(user);
+		}
+	}
+
+	void signUp(string username, string password) {
+		addUser(username, password);
+		saveUsers();
+	}
+
+	User* login(string username, string password) {
+		int index = getIndexByName(username);
+		if (index == -1 || users[index]->getpassword() != password)
+			throw MyException("Wrong username or password", __LINE__);
+		return users[index];
+	}
+
+	void saveBudget(string path = "budget.txt") {
+		ofstream fs(path);
+		if (!fs.is_open()) 
+			throw MyException("File couldn't open", __LINE__);
+		fs << budget;
+	}
+
+	void loadBudget(string path = "budget.txt") {
+		ifstream fs(path);
+		if (!fs.is_open())
+			return;
+		double balance;
+		if (fs >> balance) 
+			this->budget = balance;
+	}
+
 	~Restorant() {
 		for (size_t i = 0; i < users.GetSize(); i++)
 		{
@@ -752,10 +833,14 @@ public:
 void main() {
 	try
 	{
+		const string admin_password = "admin";
 		Storage storage;
-		storage.load_ingredints_from_storage(storage.get_ingredients());
+		storage.load_ingredints_from_storage();
 		Restorant restorant(&storage);
 		Menu menu(&storage);
+		restorant.loadBudget();
+		restorant.loadUsers();
+		menu.loadFromFile();
 
 		char choice;
 		do
@@ -763,48 +848,235 @@ void main() {
 			cout << "Welcome\n1. Admin\n2. User\n0. Exit\nChoice: ";
 			cin >> choice;
 			if (choice == '1') {
+				string password;
+				cout << "Enter password:";
+				cin >> password;
+				if (admin_password != password) {
+					cout << "Wrong password" << endl;
+					continue;
+				}
 				char admin_choice;
-				cout << "1. Add Ingredient\n2. Increase ingredient quantity\n3. Change Ingredient price\n4. Add Food\n";
-				cout << "5. Remove Food\n6. Update Food\n7. Show Storage\n8. Show Menu\n9. Show Restaurant state\nChoice: ";
-				cin >> admin_choice;
-				if (admin_choice == '1') {
-					string name;
-					double kq, price;
-					cout << "Ingredient name: ";
-					cin.ignore();
-					getline(cin, name);
-					cout << "Kq: ";
-					cin >> kq;
-					cout << "price: ";
-					cin >> price;
-					restorant.addIngredientToStorage(name, kq, price);
-				}
-				else if (admin_choice == '2') {
+				do
+				{
+					try
+					{
+						cout << "0. Exit\n1. Add Ingredient\n2. Increase ingredient quantity\n3. Change Ingredient price\n4. Add Food\n";
+						cout << "5. Remove Food\n6. Change Food name\n7. Add Ingredient to food\n8. Remove Ingredient form Food\n9. Show Menu\na. Show Restaurant state\nb. Show Storage\nc. Increase budget\nChoice: ";
+						cin >> admin_choice;
+						system("cls");
+						if (admin_choice == '1') {
+							string name;
+							double kq, price;
+							cout << "Ingredient name: ";
+							cin.ignore();
+							getline(cin, name);
+							cout << "Kq: ";
+							cin >> kq;
+							cout << "price: ";
+							cin >> price;
+							restorant.addIngredientToStorage(name, kq, price);
+							storage.save_ingredients_in_storage();
+							restorant.saveBudget();
+						}
+						else if (admin_choice == '2') {
+							string name;
+							double kq;
+							cout << "Ingredient name: ";
+							cin.ignore();
+							getline(cin, name);
+							cout << "Kq: ";
+							cin >> kq;
+							int index = storage.GetIndexByName(name);
+							if (index == -1)
+								throw MyException(name + " is not in storage", __LINE__);
+							double price = storage.get_ingredients()[index].getprice();
+							restorant.addIngredientToStorage(name, kq, price);
+							storage.save_ingredients_in_storage();
+							restorant.saveBudget();
+						}
+						else if (admin_choice == '3') {
+							string name;
+							double price;
+							cout << "Ingredient name: ";
+							cin.ignore();
+							getline(cin, name);
+							cout << "price: ";
+							cin >> price;
+							storage.changePriceOfIngredient(name, price);
+							storage.save_ingredients_in_storage();
+						}
+						else if (admin_choice == '4') {
+							string name;
+							double price;
+							cout << "Name: ";
+							cin.ignore();
+							getline(cin, name);
+							cout << "price: ";
+							cin >> price;
+							menu.addFoodToMenu(name, price);
+							menu.SaveToFile();
+						}
+						else if (admin_choice == '5') {
+							string name;
+							cout << "Name: ";
+							cin.ignore();
+							getline(cin, name);
+							menu.removeFood(name);
+							menu.SaveToFile();
+						}
+						else if (admin_choice == '6') {
+							string old_name, new_name;
+							cout << "Old food name: ";
+							cin.ignore();
+							getline(cin, old_name);
+							cout << "new food name: ";
+							getline(cin, new_name);
+							menu.changeFoodName(old_name, new_name);
+							menu.SaveToFile();
+						}
+						else if (admin_choice == '7') {
+							string food_name, ingredient_name;
+							double quantity;
+							cout << "Old food name: ";
+							cin.ignore();
+							getline(cin, food_name);
+							cout << "Ingredient name: ";
+							getline(cin, ingredient_name);
+							cout << "Quantity: ";
+							cin >> quantity;
+							menu.AddIngredientToFood(food_name, ingredient_name, quantity);
+							menu.SaveToFile();
+						}
+						else if (admin_choice == '8') {
+							string food_name, ingredient_name;
+							cout << "Old food name: ";
+							cin.ignore();
+							getline(cin, food_name);
+							cout << "Ingredient name: ";
+							getline(cin, ingredient_name);
+							menu.removeIngredientFromFood(food_name, ingredient_name);
+							menu.SaveToFile();
+						}
+						else if (admin_choice == '9') {
+							menu.ShowMenu(true);
+							system("pause");
+						}
+						else if (admin_choice == 'a') {
+							restorant.showRestaurantState();
+							system("pause");
+						}
+						else if (admin_choice == 'b') {
+							storage.Show();
+							system("pause");
+						}
+						else if (admin_choice == 'c') {
+							double money;
+							cout << "Amount: ";
+							cin >> money;
+							restorant.IncreaseBudget(money);
+							restorant.saveBudget();
+						}
+						else if (admin_choice == '0') {
+							break;
+						}
+						else { cout << "Wrong choice input" << endl; }
+					}
+					catch (MyException ex)
+					{
+						ex.what();
+						system("pause");
+						cin.clear();
+					}
 					
-				}
-				else if (admin_choice == '3') {}
-				else if (admin_choice == '4') {}
-				else if (admin_choice == '5') {}
-				else if (admin_choice == '6') {}
-				else if (admin_choice == '7') {}
-				else if (admin_choice == '8') {}
-				else if (admin_choice == '9') {}
-				else if (admin_choice == '0') {}
-				else {}
+				} while (true);
 			}
 			else if (choice == '2') {
-				char user_choice;
-				cout << "1. Show menu\n2. Add to cart\n3. Remove from cart\n4. Change quantity\n5. Show Cart\n6. Checkout\n7. Show Balance\nChoice: ";
-				cin >> user_choice;
-				if (user_choice == '1') {}
-				else if (user_choice == '2') {}
-				else if (user_choice == '3') {}
-				else if (user_choice == '4') {}
-				else if (user_choice == '5') {}
-				else if (user_choice == '6') {}
-				else if (user_choice == '7') {}
-				else if (user_choice == '0') {}
-				else {}
+				User* user = nullptr;
+				try {
+					char c;
+					cout << "1. Sign Up\n2. Sign In\n0.Back\nChoice: ";
+					cin >> c;
+					if (c == '1'||c=='2') {
+						string username, password;
+						cout << "username: ";
+						cin >> username;
+						cout << "password: ";
+						cin >> password;
+						if (c == '1') {
+							restorant.signUp(username, password);
+						}
+						user = restorant.login(username, password);
+					}
+				}
+				catch (MyException ex) {
+					ex.what();
+					cin.clear();
+				}
+				if (user != nullptr) {
+					Cart cart(&menu);
+					char user_choice;
+					do
+					{
+						try
+						{
+							system("cls");
+							cout << "1. Show menu\n2. Add to cart\n3. Remove from cart\n4. Show Cart\n5. Checkout\n6. Show Balance\n7. Add Balance\n0. Exit\nChoice: ";
+							cin >> user_choice;
+							if (user_choice == '1') {
+								menu.ShowMenu(false);
+								system("pause");
+							}
+							else if (user_choice == '2') {
+								string food_name;
+								int quantity;
+								cout << "Enter food_name: ";
+								cin >> food_name;
+								cout << "quantity: ";
+								cin >> quantity;
+								cart.addCartItem(food_name, quantity);
+							}
+							else if (user_choice == '3') {
+								string food_name;
+								cout << "Enter food_name";
+								cin >> food_name;
+								cart.removeCartItem(food_name);
+							}
+							else if (user_choice == '4') {
+								cart.show();
+								system("pause");
+							}
+							else if (user_choice == '5') {
+								cart.CheckOut(*user, storage);
+								restorant.saveUsers();
+								restorant.saveBudget();
+								storage.save_ingredients_in_storage();
+								cout << "order completed" << endl;
+								system("pause");
+							}
+							else if (user_choice == '6') {
+								cout << "Balance: " << user->getbalance();
+								system("pause");
+							}
+							else if (user_choice == '7') {
+								double balance;
+								cout << "Enter money: ";
+								cin >> balance;
+								user->addBalance(balance);
+								restorant.saveUsers();
+							}
+							else if (user_choice == '0') {
+								break;
+							}
+							else { cout << "Wrong choice input!" << endl; }
+						}
+						catch (MyException ex)
+						{
+							ex.what();
+							system("pause");
+							cin.clear();
+						}
+					} while (true);
+				}
 			}
 			else if (choice == '0') {
 				cout << "Changes saved..." << endl;
@@ -818,5 +1090,7 @@ void main() {
 	catch (MyException& ex) 
 	{
 		ex.what();
+		system("pause");
+		cin.clear();
 	}
 }

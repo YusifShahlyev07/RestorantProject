@@ -1,0 +1,7 @@
+tomato soup#4#tomato#0.3#onion#0.05
+Pizza margherita#8.5#flour#0.25#tomato#0.15#cheese#0.15
+Chicken rice#9#chicken#0.2#rice#0.15
+Beef burger#10#beef#0.2#flour#0.1#lettuce#0.05#cheese#0.03
+Pasta bolognese#7.5#pasta#0.2#beef#0.1#tomato#0.1
+French fries#3#potato#0.3
+Caesar salad#6#lettuce#0.2#chicken#0.1#cheese#0.03
