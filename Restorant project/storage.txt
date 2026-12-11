@@ -1,10 +1,11 @@
-tomato#50#2
+tomato#49.7#2
 cheese#30#8
 flour#40#1.5
 chicken#25#7
 rice#40#2
-potato#40#1
+potato#39.1#1
 onion#30#1
-beef#20#12
-pasta#30#2.5
+beef#19.7#12
+pasta#29.4#2.5
 lettuce#20#3
+lamb#30#30

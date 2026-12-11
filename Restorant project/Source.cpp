@@ -860,6 +860,7 @@ void main() {
 				{
 					try
 					{
+						system("cls");
 						cout << "0. Exit\n1. Add Ingredient\n2. Increase ingredient quantity\n3. Change Ingredient price\n4. Add Food\n";
 						cout << "5. Remove Food\n6. Change Food name\n7. Add Ingredient to food\n8. Remove Ingredient form Food\n9. Show Menu\na. Show Restaurant state\nb. Show Storage\nc. Increase budget\nChoice: ";
 						cin >> admin_choice;
@@ -1030,7 +1031,8 @@ void main() {
 								string food_name;
 								int quantity;
 								cout << "Enter food_name: ";
-								cin >> food_name;
+								cin.ignore();
+								getline(cin, food_name);
 								cout << "quantity: ";
 								cin >> quantity;
 								cart.addCartItem(food_name, quantity);
@@ -1038,7 +1040,8 @@ void main() {
 							else if (user_choice == '3') {
 								string food_name;
 								cout << "Enter food_name";
-								cin >> food_name;
+								cin.ignore();
+								getline(cin,food_name);
 								cart.removeCartItem(food_name);
 							}
 							else if (user_choice == '4') {
@@ -1054,7 +1057,7 @@ void main() {
 								system("pause");
 							}
 							else if (user_choice == '6') {
-								cout << "Balance: " << user->getbalance();
+								cout << "Balance: " << user->getbalance()<<endl;
 								system("pause");
 							}
 							else if (user_choice == '7') {
